@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Sorting Hat Ceremony</title>
+
+    <!-- MediaPipe Holistic CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+
+    <style>
+        :root {
+            --font-serif: 'Times New Roman', Georgia, serif;
+            --color-gold: #c5a059;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0a0a0a;
+            color: #fff;
+            font-family: var(--font-serif);
+        }
+
+        #game-stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Background */
+        #bg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('bg.jpg');
+            background-size: cover;
+            background-position: center;
+            filter: blur(3px) brightness(0.5);
+            z-index: 1;
+        }
+
+        /* Vignette */
+        #overlay-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(0, 0, 0, 0.85) 100%);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Grain */
+        #grain-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.06;
+            z-index: 3;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        /* Camera Feed - CENTER STAGE (SMALLER - 35%) */
+        #camera-canvas {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scaleX(-1);
+            max-width: 35%;
+            max-height: 35%;
+            border: 4px solid var(--color-gold);
+            border-radius: 15px;
+            box-shadow: 0 0 60px rgba(197, 160, 89, 0.6);
+            z-index: 10;
+            display: none;
+        }
+
+        /* Sorting Hat on Head (LARGER - 350px) with animations */
+        #sorting-hat-img {
+            position: absolute;
+            width: 350px;
+            height: auto;
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            filter:
+                drop-shadow(0 15px 40px rgba(0, 0, 0, 0.95)) drop-shadow(0 5px 15px rgba(139, 90, 43, 0.4)) drop-shadow(0 0 25px rgba(197, 160, 89, 0.3));
+        }
+
+        /* Hat thinking animation */
+        #sorting-hat-img.thinking {
+            animation: hat-think 0.8s ease-in-out infinite;
+        }
+
+        @keyframes hat-think {
+
+            0%,
+            100% {
+                transform: translate(-50%, -50%) rotate(-2deg) scale(1);
+                filter: brightness(1) drop-shadow(0 15px 40px rgba(0, 0, 0, 0.95));
+            }
+
+            50% {
+                transform: translate(-50%, -50%) rotate(2deg) scale(1.03);
+                filter: brightness(1.1) drop-shadow(0 15px 40px rgba(197, 160, 89, 0.4));
+            }
+        }
+
+        /* Finger cursor indicator - HIDDEN */
+        #finger-indicator {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 215, 0, 0.8);
+            background: radial-gradient(circle, rgba(255, 215, 0, 0.3), transparent);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 21;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+            display: none !important;
+        }
+
+        /* Wand Trail Effect - Colorful Shooting Star */
+        .wand-trail {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 25;
+            animation: shoot-star 2.5s cubic-bezier(0.1, 0, 0.3, 1) forwards;
+            mix-blend-mode: screen;
+        }
+
+        @keyframes shoot-star {
+            0% {
+                transform: scale(0.5);
+                opacity: 1;
+                filter: blur(2px) brightness(2);
+                box-shadow: 0 0 30px currentColor, 0 0 60px currentColor;
+            }
+
+            15% {
+                transform: scale(3);
+                opacity: 1;
+                filter: blur(4px) brightness(1.5);
+                box-shadow: 0 0 50px currentColor, 0 0 100px currentColor;
+            }
+
+            100% {
+                transform: scale(0) translateY(150px);
+                opacity: 0;
+                filter: blur(15px) brightness(1);
+            }
+        }
+
+        /* Shooting star colors with vibrant gradients */
+        .wand-trail:nth-child(4n+1) {
+            background: radial-gradient(circle, #fff, #ffd700, #ff4500);
+            color: #ffd700;
+        }
+
+        .wand-trail:nth-child(4n+2) {
+            background: radial-gradient(circle, #fff, #00ffff, #0000ff);
+            color: #00ffff;
+        }
+
+        .wand-trail:nth-child(4n+3) {
+            background: radial-gradient(circle, #fff, #ff00ff, #800080);
+            color: #ff00ff;
+        }
+
+        .wand-trail:nth-child(4n) {
+            background: radial-gradient(circle, #fff, #00ff00, #008000);
+            color: #00ff00;
+        }
+
+        /* UI Layer */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            color: var(--color-gold);
+            text-shadow: 0 4px 15px rgba(0, 0, 0, 0.9);
+            margin-bottom: 1.5rem;
+            letter-spacing: 3px;
+        }
+
+        p {
+            font-size: 1.1rem;
+            color: #ccc;
+            margin-bottom: 1.5rem;
+            max-width: 550px;
+            line-height: 1.7;
+        }
+
+        button {
+            padding: 14px 45px;
+            font-size: 1.1rem;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid var(--color-gold);
+            color: var(--color-gold);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: var(--font-serif);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        button:hover {
+            background: var(--color-gold);
+            color: #000;
+            box-shadow: 0 0 25px var(--color-gold);
+        }
+
+        #progress-bar-container {
+            width: 280px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            margin-top: 25px;
+            overflow: hidden;
+            display: none;
+        }
+
+        #progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #c5a059, #ffd700);
+        }
+
+        #status-text {
+            position: fixed;
+            bottom: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-style: italic;
+            opacity: 0.95;
+            min-height: 22px;
+            font-size: 1.3rem;
+            color: var(--color-gold);
+            text-shadow: 0 3px 12px rgba(0, 0, 0, 1);
+            z-index: 35;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 12px 30px;
+            border-radius: 8px;
+        }
+
+        /* Scan Line */
+        @keyframes scanline {
+            0% {
+                transform: translateY(-100vh);
+            }
+
+            100% {
+                transform: translateY(100vh);
+            }
+        }
+
+        #scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(to bottom, transparent, rgba(197, 160, 89, 0.4), transparent);
+            z-index: 25;
+            display: none;
+            animation: scanline 1.8s linear infinite;
+        }
+
+        /* Result Screen */
+        #result-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 40;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(12px);
+            opacity: 0;
+            transition: opacity 0.8s ease;
+        }
+
+        .result-content {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 60px;
+            margin-bottom: 30px;
+            transform: scale(0.85);
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Badge - Slower rotation with shadow */
+        .badge-img {
+            width: 280px;
+            height: 280px;
+            object-fit: contain;
+            background: transparent !important;
+        }
+
+        @keyframes badge-spin-slow {
+            0% {
+                transform: rotateY(0deg);
+                filter: drop-shadow(0 0 35px rgba(197, 160, 89, 0.6));
+            }
+
+            50% {
+                filter: drop-shadow(0 0 50px rgba(197, 160, 89, 0.8));
+            }
+
+            100% {
+                transform: rotateY(360deg);
+                filter: drop-shadow(0 0 35px rgba(197, 160, 89, 0.6));
+            }
+        }
+
+        .badge-img {
+            animation: badge-spin-slow 15s linear infinite;
+            transform-style: preserve-3d;
+        }
+
+        /* Character with animations */
+        .char-img {
+            width: 420px;
+            height: 420px;
+            object-fit: cover;
+            border: 4px solid var(--color-gold);
+            border-radius: 12px;
+            background: transparent;
+        }
+
+        @keyframes char-float {
+
+            0%,
+            100% {
+                transform: translateY(0) scale(1);
+            }
+
+            50% {
+                transform: translateY(-12px) scale(1.02);
+            }
+        }
+
+        @keyframes char-glow {
+
+            0%,
+            100% {
+                box-shadow:
+                    0 0 60px rgba(197, 160, 89, 0.5),
+                    0 15px 40px rgba(0, 0, 0, 0.8);
+            }
+
+            50% {
+                box-shadow:
+                    0 0 80px rgba(197, 160, 89, 0.8),
+                    0 15px 40px rgba(0, 0, 0, 0.8);
+            }
+        }
+
+        @keyframes char-tilt {
+
+            0%,
+            100% {
+                transform: rotate(0deg);
+            }
+
+            25% {
+                transform: rotate(-1deg);
+            }
+
+            75% {
+                transform: rotate(1deg);
+            }
+        }
+
+        .char-img {
+            animation:
+                char-float 3s ease-in-out infinite,
+                char-glow 4s ease-in-out infinite,
+                char-tilt 6s ease-in-out infinite;
+            animation-delay: 0s, 0.5s, 1s;
+        }
+
+        .quote-container {
+            text-align: center;
+            max-width: 750px;
+            padding: 0 25px;
+        }
+
+        .quote-text {
+            font-size: 1.8rem;
+            color: #fff;
+            margin-bottom: 15px;
+            text-shadow: 0 3px 12px rgba(0, 0, 0, 1);
+            line-height: 1.5;
+        }
+
+        .quote-author {
+            font-size: 1.1rem;
+            color: var(--color-gold);
+            letter-spacing: 2px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            opacity: 1 !important;
+            transform: scale(1) !important;
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-left: 3px solid var(--color-gold);
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 18px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        #error-card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(180, 50, 50, 0.95);
+            border: 2px solid #ff6b6b;
+            padding: 30px 40px;
+            border-radius: 10px;
+            z-index: 100;
+            text-align: center;
+            display: none;
+        }
+
+        #error-card h2 {
+            color: #fff;
+            margin-bottom: 15px;
+        }
+
+        #error-card ul {
+            text-align: left;
+            color: #fdd;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game-stage">
+        <div id="bg-layer"></div>
+        <div id="overlay-layer"></div>
+        <div id="grain-layer"></div>
+        <div id="scan-line"></div>
+
+        <video id="input-video" playsinline style="display:none;"></video>
+        <canvas id="camera-canvas"></canvas>
+
+        <img id="sorting-hat-img" src="sorting_hat.png" alt="Sorting Hat">
+        <div id="finger-indicator"></div>
+
+        <div id="ui-layer">
+            <h1 id="main-title">The Sorting Hat</h1>
+
+            <div id="landing-panel">
+                <p>Welcome, young wizard. Enable your camera to begin the sorting ceremony.</p>
+                <div id="loading-spinner" class="loader hidden"></div>
+                <p id="loading-text" class="hidden">Loading magical artifacts...</p>
+                <button id="start-btn" onclick="startGame()">Begin Ceremony</button>
+            </div>
+
+            <p id="status-text" class="hidden"></p>
+            <div id="progress-bar-container">
+                <div id="progress-fill"></div>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <div class="result-content">
+                <img id="res-badge" class="badge-img" src="" alt="House Badge">
+                <img id="res-char" class="char-img" src="" alt="Character">
+            </div>
+            <div class="quote-container">
+                <div id="res-quote" class="quote-text"></div>
+                <div id="res-author" class="quote-author"></div>
+            </div>
+            <div style="margin-top: 35px;">
+                <button onclick="resetGame()">Try Again</button>
+            </div>
+        </div>
+
+        <div id="error-card">
+            <h2>Asset Loading Error</h2>
+            <p>The following files could not be loaded:</p>
+            <ul id="error-list"></ul>
+        </div>
+    </div>
+
+    <script>
+        // ==============================
+        // 0. TEXT PREPROCESSING FOR NATURAL SPEECH
+        // ==============================
+
+        /**
+         * Mulberry32 PRNG for deterministic randomness
+         */
+        function mulberry32(seed) {
+            let t = seed >>> 0;
+            return function () {
+                t += 0x6D2B79F5;
+                let r = Math.imul(t ^ (t >>> 15), 1 | t);
+                r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+                return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function pick(rng, arr) {
+            return arr[Math.floor(rng() * arr.length)];
+        }
+
+        function chance(rng, p) {
+            return rng() < p;
+        }
+
+        function splitIntoClauses(text) {
+            return text
+                .replace(/\s+/g, " ")
+                .trim()
+                .split(/(?<=[.!?;:])\s+|(?<=,)\s+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+        }
+
+        function chunkWords(clause, maxWords = 10) {
+            const words = clause.split(/\s+/);
+            if (words.length <= maxWords) return [clause];
+
+            const chunks = [];
+            for (let i = 0; i < words.length; i += maxWords) {
+                chunks.push(words.slice(i, i + maxWords).join(" "));
+            }
+            return chunks;
+        }
+
+        /**
+         * Sorting Hat text preprocessor (English)
+         * Output: { thinkingText, announceText }
+         */
+        function preprocessSortingHatEnglish({
+            baseText,
+            house,
+            confidence = 0.75,
+            seed = 42,
+        }) {
+            const rng = mulberry32(seed);
+
+            const fillers = [
+                "Hmm…",
+                "Ah…",
+                "Well…",
+                "Let me see…",
+                "Interesting…",
+                "Not so easy…",
+            ];
+
+            const asides = [
+                "You're a tricky one.",
+                "I can see it…",
+                "There's something there…",
+                "Oh, I do like a good challenge.",
+            ];
+
+            const corrections = [
+                "No—wait…",
+                "No, no…",
+                "Hold on…",
+            ];
+
+            // 1) Clause split + chunk
+            const clauses = splitIntoClauses(baseText).flatMap(c => chunkWords(c, 10));
+
+            // 2) Build "thinking" with controlled randomness
+            const thinkingLines = [];
+            for (let i = 0; i < clauses.length; i++) {
+                let line = clauses[i];
+
+                // Add ellipsis sometimes to create "thinking" feel
+                if (chance(rng, 0.25) && !line.endsWith("…")) {
+                    line = line.replace(/[.!?]$/, "") + "…";
+                }
+
+                // Add filler at start sometimes
+                if (chance(rng, 0.35)) {
+                    line = `${pick(rng, fillers)} ${line}`;
+                }
+
+                // Add self-correction occasionally (more when confidence is low)
+                const corrProb = 0.04 + (1 - confidence) * 0.10;
+                if (chance(rng, corrProb)) {
+                    line = `${pick(rng, corrections)} ${line}`;
+                }
+
+                thinkingLines.push(line);
+
+                // Add aside sometimes between lines
+                const asideProb = 0.10 + (1 - confidence) * 0.08;
+                if (chance(rng, asideProb) && i < clauses.length - 1) {
+                    thinkingLines.push(pick(rng, asides));
+                }
+            }
+
+            // 3) Decision lead-in: stronger if confidence is high
+            const leadInsHigh = ["Yes… I know.", "I've made up my mind.", "Very well then…"];
+            const leadInsLow = ["Hmm… still…", "This is a close one…", "All right… all right…"];
+
+            const leadIn = confidence >= 0.6 ? pick(rng, leadInsHigh) : pick(rng, leadInsLow);
+
+            // 4) Announcement must be isolated
+            const houseShout = `${String(house || "").toUpperCase()}!`;
+
+            const thinkingText = [
+                ...thinkingLines,
+                "",            // paragraph break = longer pause
+                leadIn,
+            ].join("\n");
+
+            const announceText = [
+                "",            // long pause before shout
+                houseShout,
+            ].join("\n");
+
+            return { thinkingText, announceText };
+        }
+
+        // ==============================
+        // 1. CONFIGURATION & ASSETS
+        // ==============================
+        const ASSETS = {
+            bg: 'bg.jpg',
+            hat: 'sorting_hat.png',
+            slytherin: {
+                badge: 'slytherin_badge.png',
+                char: 'slytherin_character.jpg',
+                quote: "We'll teach just those whose ancestry's purest.",
+                author: "——Salazar Slytherin",
+                color: 'rgba(46, 139, 87, 0.25)',
+                baseText: "I sense ambition, but not the hollow kind. There is courage too, and a sharp mind that refuses to sit still. You have the cunning to achieve great things, and the determination to see them through."
+            },
+            gryffindor: {
+                badge: 'gryffindor_badge.png',
+                char: 'gryffindor_character.jpg',
+                quote: "You might belong in Gryffindor, Where dwell the brave at heart, Their daring, nerve, and chivalry",
+                author: "",
+                color: 'rgba(178, 34, 34, 0.25)',
+                baseText: "Plenty of courage, I see. Not a bad mind either. There's a fire in you, a willingness to stand up for what's right. You have the heart of a lion, brave and true."
+            },
+            ravenclaw: {
+                badge: 'ravenclaw_badge.png',
+                char: 'ravenclaw_character.jpg',
+                quote: "We'll teach those whose intelligence is surest",
+                author: "——Rowena Ravenclaw",
+                color: 'rgba(25, 25, 112, 0.25)',
+                baseText: "A curious mind, always seeking knowledge. You value wisdom and wit above all else. There's creativity here, and a thirst for understanding that cannot be quenched. Yes, a sharp intellect indeed."
+            },
+            hufflepuff: {
+                badge: 'hufflepuff_badge.png',
+                char: 'hufflepuff_character.jpg',
+                quote: "I'll teach the lot, and treat them just the same.",
+                author: "——Helga Hufflepuff",
+                color: 'rgba(218, 165, 32, 0.25)',
+                baseText: "Loyal and true, patient and kind. You have a strong sense of justice and fair play. Hard work doesn't frighten you, and you value friendship above glory. A good heart, through and through."
+            }
+        };
+
+        const HOUSES = ['slytherin', 'gryffindor', 'ravenclaw', 'hufflepuff'];
+
+        // ==============================
+        // 2. STATE MACHINE
+        // ==============================
+        const STATE = { LANDING: 0, LOADING: 1, PERMISSION: 2, WAITING_FACE: 3, READY: 4, WAVING: 5, OBSERVING: 6, REVEAL: 7, RESULT: 8 };
+        let currentState = STATE.LANDING;
+
+        // ==============================
+        // 2.5. FACE READING (面相分析)
+        // ==============================
+
+        // Global variable to store face reading analysis
+        let faceReadingResult = null;
+
+        /**
+         * 三庭五眼分析 (Three Courts and Five Eyes Analysis)
+         * Analyzes facial proportions based on traditional Chinese physiognomy
+         */
+        function analyzeSanTingWuYan(faceLandmarks) {
+            // Key landmarks for 三庭 (Three Courts)
+            const hairline = faceLandmarks[10];      // Forehead top
+            const eyebrowTop = faceLandmarks[107];   // Eyebrow top
+            const noseTip = faceLandmarks[4];        // Nose tip
+            const chin = faceLandmarks[152];         // Chin bottom
+
+            // Calculate 三庭 (upper, middle, lower court)
+            const upperCourt = Math.abs(hairline.y - eyebrowTop.y);
+            const middleCourt = Math.abs(eyebrowTop.y - noseTip.y);
+            const lowerCourt = Math.abs(noseTip.y - chin.y);
+            const totalHeight = upperCourt + middleCourt + lowerCourt;
+
+            const sanTing = {
+                upper: upperCourt / totalHeight,
+                middle: middleCourt / totalHeight,
+                lower: lowerCourt / totalHeight,
+                balance: 1 - Math.abs(0.333 - upperCourt / totalHeight) - Math.abs(0.333 - middleCourt / totalHeight) - Math.abs(0.333 - lowerCourt / totalHeight)
+            };
+
+            // Key landmarks for 五眼 (Five Eyes)
+            const leftFace = faceLandmarks[234];     // Left face edge
+            const leftEyeOuter = faceLandmarks[33];  // Left eye outer
+            const leftEyeInner = faceLandmarks[133]; // Left eye inner
+            const rightEyeInner = faceLandmarks[362]; // Right eye inner
+            const rightEyeOuter = faceLandmarks[263]; // Right eye outer
+            const rightFace = faceLandmarks[454];    // Right face edge
+
+            // Calculate 五眼 (five eye widths)
+            const eye1 = Math.abs(leftFace.x - leftEyeOuter.x);
+            const eye2 = Math.abs(leftEyeOuter.x - leftEyeInner.x);
+            const eye3 = Math.abs(leftEyeInner.x - rightEyeInner.x);
+            const eye4 = Math.abs(rightEyeInner.x - rightEyeOuter.x);
+            const eye5 = Math.abs(rightEyeOuter.x - rightFace.x);
+            const avgEyeWidth = (eye2 + eye4) / 2;
+
+            const wuYan = {
+                proportions: [
+                    eye1 / avgEyeWidth,
+                    eye2 / avgEyeWidth,
+                    eye3 / avgEyeWidth,
+                    eye4 / avgEyeWidth,
+                    eye5 / avgEyeWidth
+                ],
+                balance: 1 - (Math.abs(1 - eye1 / avgEyeWidth) + Math.abs(1 - eye3 / avgEyeWidth) + Math.abs(1 - eye5 / avgEyeWidth)) / 3
+            };
+
+            return { sanTing, wuYan };
+        }
+
+        /**
+         * 十二宫分析 (Twelve Palaces Analysis)
+         * Analyzes the twelve key areas of the face for personality traits
+         */
+        function analyzeShiErGong(faceLandmarks) {
+            const palaces = {};
+
+            // Calculate face height for normalization
+            const hairline = faceLandmarks[10];
+            const chin = faceLandmarks[152];
+            const faceHeight = Math.abs(hairline.y - chin.y);
+
+            // 命宫 (Life Palace) - Between eyebrows: willpower, determination
+            const leftBrow = faceLandmarks[107];
+            const rightBrow = faceLandmarks[336];
+            const browDistance = Math.abs(leftBrow.x - rightBrow.x);
+
+            // Check for brow ridge intensity (brow closeness to eye) - NORMALIZED
+            const leftEyeTop = faceLandmarks[159];
+            const browToEye = Math.abs(leftBrow.y - leftEyeTop.y);
+            const normalizedBrowToEye = browToEye / faceHeight;
+            const isIntenseBrow = normalizedBrowToEye < 0.08; // Adjusted threshold for normalized value
+
+            palaces.mingGong = {
+                score: Math.min(browDistance * 5, 1), // Wider = stronger will
+                trait: isIntenseBrow ? "intense" : (browDistance > 0.15 ? "意志坚定" : "细腻敏感")
+            };
+
+            // 财帛宫 (Wealth Palace) - Nose: material fortune
+            const noseTip = faceLandmarks[4];
+            const noseBase = faceLandmarks[1];
+            const noseHeight = Math.abs(noseTip.y - noseBase.y);
+            palaces.caiBo = {
+                score: Math.min(noseHeight * 3, 1),
+                trait: noseHeight > 0.15 ? "务实理性" : "重视精神"
+            };
+
+            // 兄弟宫 (Siblings Palace) - Eyebrows: relationships
+            const browThickness = Math.abs(faceLandmarks[70].y - faceLandmarks[107].y);
+            palaces.xiongDi = {
+                score: Math.min(browThickness * 10, 1),
+                trait: browThickness > 0.02 ? "重情重义" : "独立自主"
+            };
+
+            // 田宅宫 (Property Palace) - Eyes: stability, home
+            const leftEye = faceLandmarks[33];
+            const rightEye = faceLandmarks[263];
+            const eyeSize = Math.abs(faceLandmarks[159].y - faceLandmarks[145].y);
+            const normalizedEyeSize = eyeSize / faceHeight;
+
+            palaces.tianZhai = {
+                score: Math.min(eyeSize * 8, 1),
+                trait: normalizedEyeSize > 0.07 ? "追求稳定" : "灵活变通"
+            };
+
+            // Add calculating trait for narrow eyes - NORMALIZED
+            if (normalizedEyeSize < 0.05) palaces.tianZhai.trait = "calculating";
+
+            // 子女宫 (Children Palace) - Under eyes: creativity, vitality
+            const underEye = faceLandmarks[145];
+            const cheek = faceLandmarks[50];
+            const underEyeFullness = Math.abs(underEye.y - cheek.y);
+            palaces.ziNv = {
+                score: Math.min(underEyeFullness * 5, 1),
+                trait: underEyeFullness > 0.03 ? "充满活力" : "沉稳内敛"
+            };
+
+            // 奴仆宫 (Servants Palace) - Chin/Jaw: leadership, influence
+            const jawLeft = faceLandmarks[172];
+            const jawRight = faceLandmarks[397];
+            const chinWidth = Math.abs(jawLeft.x - jawRight.x);
+
+            // Chin sharpness
+            const chinPoint = faceLandmarks[152];
+            const leftChin = faceLandmarks[148];
+            const rightChin = faceLandmarks[377];
+            const chinShape = Math.abs(leftChin.x - rightChin.x);
+            const isSharpChin = chinShape < 0.08;
+
+            palaces.nuPu = {
+                score: Math.min(chinWidth * 3, 1),
+                trait: chinWidth > 0.38 ? "powerful" : (isSharpChin ? "sharp" : "善于协作")
+            };
+
+            // 妻妾宫 (Spouse Palace) - Eye corners: relationships, cooperation
+            const eyeCorner = Math.abs(faceLandmarks[33].x - faceLandmarks[133].x);
+            palaces.qiQie = {
+                score: Math.min(eyeCorner * 6, 1),
+                trait: eyeCorner > 0.08 ? "重视感情" : "理性务实"
+            };
+
+            // 疾厄宫 (Health Palace) - Nose bridge: health, resilience
+            const noseBridge = faceLandmarks[6];
+            const noseBridgeHeight = Math.abs(noseBridge.y - noseTip.y);
+            palaces.jiE = {
+                score: Math.min(noseBridgeHeight * 4, 1),
+                trait: noseBridgeHeight > 0.1 ? "抗压力强" : "需要调养"
+            };
+
+            // 迁移宫 (Migration Palace) - Forehead sides: adaptability, adventure
+            const foreheadLeft = faceLandmarks[21];
+            const foreheadRight = faceLandmarks[251];
+            const foreheadWidth = Math.abs(foreheadLeft.x - foreheadRight.x);
+            palaces.qianYi = {
+                score: Math.min(foreheadWidth * 2.5, 1),
+                trait: foreheadWidth > 0.3 ? "适应力强" : "稳重保守"
+            };
+
+            // 官禄宫 (Career Palace) - Forehead center: ambition, career
+            const foreheadCenter = faceLandmarks[10];
+            const eyebrowTop = faceLandmarks[107];
+            const foreheadHeight = Math.abs(foreheadCenter.y - eyebrowTop.y);
+            palaces.guanLu = {
+                score: Math.min(foreheadHeight * 4, 1),
+                trait: foreheadHeight > 0.12 ? "志向远大" : "脚踏实地"
+            };
+
+            // 福德宫 (Fortune Palace) - Above eyebrows: wisdom, blessings
+            const aboveBrow = Math.abs(faceLandmarks[10].y - faceLandmarks[107].y);
+            palaces.fuDe = {
+                score: Math.min(aboveBrow * 5, 1),
+                trait: aboveBrow > 0.1 ? "智慧通达" : "实干为主"
+            };
+
+            // 相貌宫 (Appearance Palace) - Overall face: general temperament
+            const leftFace = faceLandmarks[234];
+            const rightFace = faceLandmarks[454];
+            const faceSymmetry = 1 - Math.abs((leftFace.x + rightFace.x) / 2 - 0.5);
+            palaces.xiangMao = {
+                score: faceSymmetry,
+                trait: faceSymmetry > 0.9 ? "气质优雅" : "个性鲜明"
+            };
+
+            return palaces;
+        }
+
+        /**
+         * Generate personality traits from face reading
+         */
+        function generateFaceReadingTraits(sanTing, wuYan, shiErGong) {
+            const traits = [];
+
+            // Analyze based on 三庭 balance - STRICTER THRESHOLD (was 0.85)
+            if (sanTing.balance > 0.92) { // Even stricter to avoid generic Hufflepuff
+                traits.push("balanced", "harmonious");
+            }
+            if (sanTing.upper > 0.36) { // Forehead dominance
+                traits.push("intellectual", "thoughtful");
+            }
+            if (sanTing.upper > 0.38) { // High forehead -> Ambitious
+                traits.push("ambitious");
+            }
+            if (sanTing.lower > 0.35) {
+                traits.push("practical", "grounded");
+            }
+            if (sanTing.middle > 0.36) {
+                traits.push("heroic_potential");
+            }
+
+            // Analyze based on 十二宫
+            const isCalculating = shiErGong.tianZhai.trait === "calculating";
+            const isIntense = shiErGong.mingGong.trait === "intense";
+
+            if (isCalculating) {
+                traits.push("shrewd", "calculating"); // Squinting always triggers Slytherin leaning
+            }
+
+            if (isIntense) {
+                if (isCalculating) {
+                    // Already added by isCalculating, but keep logic for clarity
+                } else {
+                    traits.push("determined", "brave"); // Heroic intensity (Ron/Harry)
+                }
+            } else if (shiErGong.mingGong.score > 0.7) {
+                traits.push("determined", "strong-willed");
+            }
+
+
+
+            if (shiErGong.guanLu.score > 0.7) {
+                traits.push("ambitious", "career-driven");
+            }
+            if (shiErGong.xiongDi.score > 0.7) {
+                traits.push("loyal", "relationship-oriented");
+            }
+            if (shiErGong.fuDe.score > 0.7) {
+                traits.push("wise", "insightful");
+            }
+            if (shiErGong.qianYi.score > 0.7) {
+                traits.push("adventurous", "adaptable");
+            }
+
+            // Nu Pu - Jaw/Chin
+            if (shiErGong.nuPu.trait === "powerful") {
+                traits.push("leadership", "powerful");
+            } else if (shiErGong.nuPu.trait === "sharp") {
+                traits.push("witty"); // Removed 'sharp' trait alone as it biased Slytherin too much
+            } else if (shiErGong.nuPu.score > 0.7) {
+                traits.push("leadership", "influential");
+            }
+
+            if (shiErGong.caiBo.score > 0.7) {
+                traits.push("pragmatic", "resourceful");
+            }
+
+            return [...new Set(traits)]; // Remove duplicates
+        }
+
+        /**
+         * Match Hogwarts house based on face reading traits
+         */
+        function matchHouseByFaceReading(traits) {
+            const weights = {
+                gryffindor: 0,
+                slytherin: 0,
+                ravenclaw: 0,
+                hufflepuff: 0
+            };
+
+            // Trait to house mapping - REBALANCED (Refined for Gryffindor)
+            const traitMap = {
+                "determined": { gryffindor: 0.6, slytherin: 0.2 }, // Heroic bias
+                "strong-willed": { gryffindor: 0.4, slytherin: 0.3 },
+                "ambitious": { slytherin: 0.7, ravenclaw: 0.1 },
+                "career-driven": { slytherin: 0.4, ravenclaw: 0.2 },
+                "loyal": { hufflepuff: 0.5, gryffindor: 0.3 },
+                "relationship-oriented": { hufflepuff: 0.4 },
+                "wise": { ravenclaw: 0.6, hufflepuff: 0.1 },
+                "insightful": { ravenclaw: 0.4, slytherin: 0.1 },
+                "adventurous": { gryffindor: 0.7 }, // Strong Gryffindor marker
+                "adaptable": { ravenclaw: 0.2, hufflepuff: 0.2, slytherin: 0.1 },
+                "leadership": { gryffindor: 0.5, slytherin: 0.4 },
+                "influential": { slytherin: 0.3, gryffindor: 0.2 },
+                "pragmatic": { hufflepuff: 0.3, slytherin: 0.3 },
+                "resourceful": { slytherin: 0.5, ravenclaw: 0.2 },
+                "intellectual": { ravenclaw: 0.7 },
+                "thoughtful": { ravenclaw: 0.4, hufflepuff: 0.2 },
+                "practical": { hufflepuff: 0.4, slytherin: 0.1 },
+                "grounded": { hufflepuff: 0.4 },
+                "balanced": { hufflepuff: 0.1, ravenclaw: 0.05 }, // Minimal weight for balanced
+                "harmonious": { hufflepuff: 0.1 },
+                "heroic_potential": { gryffindor: 0.4 },
+                // NEW REFINED TRAITS
+                "brave": { gryffindor: 0.8, hufflepuff: 0.1 }, // Pure hero trait
+                "calculating": { slytherin: 0.7, ravenclaw: 0.2 },
+                "shrewd": { slytherin: 0.6, ravenclaw: 0.2 },
+                "powerful": { gryffindor: 0.7, slytherin: 0.2 }, // Powerful heroic presence
+                "witty": { ravenclaw: 0.5, gryffindor: 0.2 }
+            };
+
+            // Calculate weights
+            traits.forEach(trait => {
+                if (traitMap[trait]) {
+                    Object.entries(traitMap[trait]).forEach(([house, weight]) => {
+                        weights[house] += weight;
+                    });
+                }
+            });
+
+            // Normalize weights
+            const total = Object.values(weights).reduce((sum, w) => sum + w, 0);
+            if (total > 0) {
+                Object.keys(weights).forEach(house => {
+                    weights[house] /= total;
+                });
+            } else {
+                // Default equal weights if no traits matched
+                Object.keys(weights).forEach(house => {
+                    weights[house] = 0.25;
+                });
+            }
+
+            // Find dominant house
+            const dominantHouse = Object.entries(weights).reduce((a, b) => a[1] > b[1] ? a : b)[0];
+
+            return { weights, dominantHouse };
+        }
+
+        // ==============================
+        // 3. ELEMENTS
+        // ==============================
+        const hatEl = document.getElementById('sorting-hat-img');
+        const fingerIndicator = document.getElementById('finger-indicator');
+        const statusEl = document.getElementById('status-text');
+        const progressEl = document.getElementById('progress-bar-container');
+        const progressFill = document.getElementById('progress-fill');
+        const scanLine = document.getElementById('scan-line');
+        const cameraCanvas = document.getElementById('camera-canvas');
+        const cameraCtx = cameraCanvas.getContext('2d');
+        const inputVideo = document.getElementById('input-video');
+
+        // Tracking
+        let foreheadPos = null;
+        let fingerPos = null;
+        let waveProgress = 0;
+        const WAVE_THRESHOLD = 8; // Number of large movements needed
+        let faceDetected = false;
+        let frameCounter = 0; // For sampling face reading analysis
+
+        // Audio
+        let audioCtx;
+        let bgMusic;
+
+        // ==============================
+        // 3. ASSET PRELOADING
+        // ==============================
+        async function loadAssets() {
+            currentState = STATE.LOADING;
+            document.getElementById('start-btn').classList.add('hidden');
+            document.getElementById('loading-spinner').classList.remove('hidden');
+            document.getElementById('loading-text').classList.remove('hidden');
+
+            const allImages = [
+                ASSETS.bg, ASSETS.hat,
+                ASSETS.slytherin.badge, ASSETS.slytherin.char,
+                ASSETS.gryffindor.badge, ASSETS.gryffindor.char,
+                ASSETS.ravenclaw.badge, ASSETS.ravenclaw.char,
+                ASSETS.hufflepuff.badge, ASSETS.hufflepuff.char
+            ];
+
+            let loadedCount = 0;
+            const failedAssets = [];
+
+            const promises = allImages.map(src => {
+                return new Promise(resolve => {
+                    const img = new Image();
+                    img.onload = () => { loadedCount++; updateLoadingProgress(loadedCount, allImages.length); resolve(); };
+                    img.onerror = () => { failedAssets.push(src); resolve(); };
+                    img.src = src;
+                });
+            });
+
+            await Promise.all(promises);
+
+            if (failedAssets.length > 0) {
+                showErrorCard(failedAssets);
+                return;
+            }
+
+            currentState = STATE.PERMISSION;
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { }
+            playBackgroundMusic();
+            initCamera();
+        }
+
+        function updateLoadingProgress(loaded, total) {
+            const pct = Math.round((loaded / total) * 100);
+            document.getElementById('loading-text').innerText = `Loading... ${pct}%`;
+        }
+
+        function showErrorCard(failed) {
+            const card = document.getElementById('error-card');
+            const list = document.getElementById('error-list');
+            list.innerHTML = failed.map(f => `<li>${f}</li>`).join('');
+            card.style.display = 'block';
+        }
+
+        function startGame() {
+            if (currentState === STATE.LANDING) loadAssets();
+        }
+
+        // ==============================
+        // 4. CAMERA & MEDIAPIPE HOLISTIC
+        // ==============================
+        async function initCamera() {
+            document.getElementById('landing-panel').classList.add('hidden');
+            document.getElementById('main-title').classList.add('hidden');
+            statusEl.classList.remove('hidden');
+            statusEl.innerText = "Initializing magical vision...";
+
+            const holistic = new Holistic({ locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}` });
+            holistic.setOptions({
+                modelComplexity: 0,  // LITE model
+                smoothLandmarks: false,  // Disable for lower latency
+                enableSegmentation: false,
+                refineFaceLandmarks: false,
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5
+            });
+            holistic.onResults(onHolisticResults);
+
+            try {
+                const camera = new Camera(inputVideo, {
+                    onFrame: async () => { await holistic.send({ image: inputVideo }); },
+                    width: 480,   // Reduced from 640
+                    height: 360   // Reduced from 480
+                });
+                await camera.start();
+                currentState = STATE.WAITING_FACE;
+                statusEl.innerText = "Looking for your face...";
+                cameraCanvas.style.display = "block";
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = "Camera access denied.";
+            }
+        }
+
+        function onHolisticResults(results) {
+            // Resize canvas to match video
+            if (cameraCanvas.width !== inputVideo.videoWidth) {
+                cameraCanvas.width = inputVideo.videoWidth;
+                cameraCanvas.height = inputVideo.videoHeight;
+            }
+
+            // Draw mirrored camera feed
+            cameraCtx.save();
+            cameraCtx.clearRect(0, 0, cameraCanvas.width, cameraCanvas.height);
+            cameraCtx.translate(cameraCanvas.width, 0);
+            cameraCtx.scale(-1, 1);
+            cameraCtx.drawImage(results.image, 0, 0);
+            cameraCtx.restore();
+
+            // FACE TRACKING - Position Hat (Better positioning)
+            if (results.faceLandmarks) {
+                // Use multiple landmarks for better accuracy
+                const leftEye = results.faceLandmarks[33];   // Left eye outer corner
+                const rightEye = results.faceLandmarks[263]; // Right eye outer corner
+                const forehead = results.faceLandmarks[10];  // Forehead center
+
+                const canvasRect = cameraCanvas.getBoundingClientRect();
+
+                // Calculate center between eyes for better horizontal alignment
+                const eyeCenterX = (leftEye.x + rightEye.x) / 2;
+                const eyeCenterY = (leftEye.y + rightEye.y) / 2;
+
+                // Blend eye center and forehead for optimal vertical position
+                const blendY = eyeCenterY * 0.4 + forehead.y * 0.6;
+
+                foreheadPos = {
+                    x: canvasRect.left + (1 - eyeCenterX) * canvasRect.width,
+                    y: canvasRect.top + blendY * canvasRect.height
+                };
+
+                // Show hat when face is detected
+                if (!faceDetected && currentState === STATE.WAITING_FACE) {
+                    faceDetected = true;
+                    hatEl.style.opacity = 1;
+                    currentState = STATE.READY;
+                    statusEl.innerText = "Wave your hand to begin the sorting...";
+                }
+
+                // Continuously update face reading analysis during READY state (while waving)
+                // Sample every 5 frames to reduce computation
+                if (faceDetected && currentState === STATE.READY) {
+                    frameCounter++;
+                    if (frameCounter % 5 === 0) {
+                        try {
+                            const { sanTing, wuYan } = analyzeSanTingWuYan(results.faceLandmarks);
+                            const shiErGong = analyzeShiErGong(results.faceLandmarks);
+                            const traits = generateFaceReadingTraits(sanTing, wuYan, shiErGong);
+                            const { weights, dominantHouse } = matchHouseByFaceReading(traits);
+
+                            faceReadingResult = {
+                                sanTing,
+                                wuYan,
+                                shiErGong,
+                                traits,
+                                dominantHouse,
+                                houseWeights: weights
+                            };
+
+                            // Log face reading results for debugging (only every 15 frames to avoid spam)
+                            if (frameCounter % 15 === 0) {
+                                console.log('🔮 Face Reading Analysis (Updated):', {
+                                    '三庭比例': [sanTing.upper.toFixed(2), sanTing.middle.toFixed(2), sanTing.lower.toFixed(2)],
+                                    '均衡度': sanTing.balance.toFixed(2),
+                                    '识别特征': traits,
+                                    '推荐学院': dominantHouse,
+                                    '学院权重': Object.entries(weights).map(([h, w]) => `${h}: ${(w * 100).toFixed(0)}%`).join(', ')
+                                });
+                            }
+                        } catch (error) {
+                            console.error('Face reading analysis error:', error);
+                            // Keep previous result if analysis fails
+                        }
+                    }
+                }
+
+                // Position hat higher on the head
+                if (faceDetected) {
+                    hatEl.style.left = `${foreheadPos.x}px`;
+                    hatEl.style.top = `${foreheadPos.y - 120}px`;
+                    hatEl.style.transform = 'translate(-50%, -50%)';
+                }
+            }
+
+            // HAND TRACKING - Finger Magic Trail
+            const hand = results.rightHandLandmarks || results.leftHandLandmarks;
+            if (hand && (currentState === STATE.READY || currentState === STATE.WAVING)) {
+                const tip = hand[8]; // Index finger
+                const canvasRect = cameraCanvas.getBoundingClientRect();
+                const newFingerPos = {
+                    x: canvasRect.left + (1 - tip.x) * canvasRect.width,
+                    y: canvasRect.top + tip.y * canvasRect.height
+                };
+
+
+                // Position finger indicator
+                fingerIndicator.style.left = `${newFingerPos.x}px`;
+                fingerIndicator.style.top = `${newFingerPos.y}px`;
+                fingerIndicator.style.transform = 'translate(-50%, -50%)';
+
+                // Detect waving motion and create colorful trails
+                if (fingerPos && currentState === STATE.READY) {
+                    const dx = newFingerPos.x - fingerPos.x;
+                    const dy = newFingerPos.y - fingerPos.y;
+                    const speed = Math.sqrt(dx * dx + dy * dy);
+
+                    // Create multiple trail particles for richer effect
+                    // Lowered threshold from 20 to 5 for immediate responsiveness
+                    if (speed > 5) {
+                        for (let i = 0; i < 3; i++) {
+                            setTimeout(() => {
+                                createMagicTrail(
+                                    fingerPos.x + (dx * i / 3),
+                                    fingerPos.y + (dy * i / 3)
+                                );
+                            }, i * 30);
+                        }
+                    }
+
+                    if (speed > 30) {
+                        waveProgress++;
+                        if (waveProgress >= WAVE_THRESHOLD) {
+                            currentState = STATE.WAVING;
+                            startObservation();
+                        }
+                    }
+                }
+
+                fingerPos = newFingerPos;
+            }
+        }
+
+        function createMagicTrail(x, y) {
+            const trail = document.createElement('div');
+            trail.className = 'wand-trail';
+            trail.style.left = `${x}px`;
+            trail.style.top = `${y}px`;
+            document.getElementById('game-stage').appendChild(trail);
+            setTimeout(() => trail.remove(), 2500); // 2.5 seconds to match shooting star animation
+        }
+
+        // ==============================
+        // 5. OBSERVATION & RESULT
+        // ==============================
+
+        /**
+         * Speak text line by line, respecting newlines as pauses
+         */
+        async function speakLineByLine(text, showInStatus = true) {
+            const lines = text.split('\n');
+
+            for (let i = 0; i < lines.length; i++) {
+                const trimmed = lines[i].trim();
+
+                if (trimmed === '') {
+                    // Empty line = longer dramatic pause (1.5 seconds)
+                    await new Promise(r => setTimeout(r, 1500));
+                } else {
+                    // Show text in status if requested
+                    if (showInStatus) {
+                        statusEl.innerText = trimmed;
+                    }
+
+                    // Speak the line
+                    await speakAsHat(trimmed);
+
+                    // Natural pause after each line
+                    // Longer pause if line ends with sentence-ending punctuation
+                    const endsWithPeriod = /[.!?…]$/.test(trimmed);
+                    const pauseDuration = endsWithPeriod ? 700 : 500;
+
+                    // Extra pause before the last line (the decision moment)
+                    const isSecondToLast = (i === lines.length - 2);
+                    const finalPause = isSecondToLast ? 1200 : pauseDuration;
+
+                    await new Promise(r => setTimeout(r, finalPause));
+                }
+            }
+        }
+
+        async function startObservation() {
+            progressEl.style.display = 'block';
+            scanLine.style.display = 'block';
+            fingerIndicator.style.opacity = 0;
+            hatEl.classList.add('thinking');
+            currentState = STATE.OBSERVING;
+
+            // Select house based on face reading if available
+            let houseKey;
+            if (faceReadingResult && faceReadingResult.dominantHouse) {
+                // Use the dominant house from face reading analysis
+                houseKey = faceReadingResult.dominantHouse;
+                console.log(`🎯 Selected ${houseKey} (face reading influenced)`);
+            } else {
+                // Fallback to random selection
+                houseKey = HOUSES[Math.floor(Math.random() * HOUSES.length)];
+                console.log(`🎲 Selected ${houseKey} (random)`);
+            }
+
+            const house = ASSETS[houseKey];
+
+            // Enhance baseText with face reading observations
+            let enhancedBaseText = house.baseText;
+            if (faceReadingResult && faceReadingResult.traits.length > 0) {
+                const traitDescriptions = {
+                    "determined": "determination in your brow",
+                    "strong-willed": "a strong will",
+                    "ambitious": "great ambition",
+                    "loyal": "deep loyalty",
+                    "wise": "wisdom in your eyes",
+                    "insightful": "keen insight",
+                    "adventurous": "an adventurous spirit",
+                    "leadership": "natural leadership",
+                    "pragmatic": "practical wisdom",
+                    "intellectual": "a brilliant mind",
+                    "thoughtful": "thoughtful nature",
+                    "practical": "practical sense",
+                    "balanced": "inner balance",
+                    "harmonious": "harmony in your features"
+                };
+
+                const observations = faceReadingResult.traits
+                    .slice(0, 3) // Take top 3 traits
+                    .map(t => traitDescriptions[t])
+                    .filter(Boolean);
+
+                if (observations.length > 0) {
+                    enhancedBaseText = `I see ${observations.join(', ')}. ${enhancedBaseText}`;
+                }
+            }
+
+            // Generate natural speech using preprocessor
+            const { thinkingText, announceText } = preprocessSortingHatEnglish({
+                baseText: enhancedBaseText,
+                house: houseKey,
+                confidence: 0.65 + Math.random() * 0.25, // Random confidence 0.65-0.9
+                seed: Date.now(), // Use current time for variety
+            });
+
+            // Track start time for progress bar
+            const startTime = Date.now();
+
+            // Estimate duration based on text length
+            // Rough estimate: ~150ms per character at rate 0.85
+            const estimatedDuration = (thinkingText.length + announceText.length) * 150;
+
+            // Animate progress bar
+            const progressInterval = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min((elapsed / estimatedDuration) * 100, 100);
+                progressFill.style.width = `${progress}%`;
+                if (Math.random() > 0.92) playBlip();
+            }, 50);
+
+            // Speak thinking text line by line
+            await speakLineByLine(thinkingText, true);
+
+            // Ensure progress bar completes
+            clearInterval(progressInterval);
+            progressFill.style.width = '100%';
+
+            // Wait a moment to ensure user sees 100% completion
+            await new Promise(r => setTimeout(r, 300));
+
+            // Clean up and reveal result
+            hatEl.classList.remove('thinking');
+            revealResult(houseKey, announceText);
+        }
+
+        function revealResult(houseKey, announceText) {
+            currentState = STATE.REVEAL;
+            scanLine.style.display = 'none';
+            progressEl.style.display = 'none';
+            statusEl.classList.add('hidden');
+            hatEl.style.opacity = 0;
+            cameraCanvas.style.display = 'none';
+
+            playCelebration();
+
+            const house = ASSETS[houseKey];
+
+            document.getElementById('res-badge').src = house.badge;
+            document.getElementById('res-char').src = house.char;
+            document.getElementById('res-quote').innerText = house.quote;
+            document.getElementById('res-author').innerText = house.author;
+            document.getElementById('bg-layer').style.boxShadow = `inset 0 0 150px 80px ${house.color}`;
+
+            // Announce the house with dramatic voice using preprocessed text
+            speakLineByLine(announceText, false);
+
+            const resScreen = document.getElementById('result-screen');
+            resScreen.style.display = 'flex';
+            setTimeout(() => resScreen.classList.add('fade-in'), 50);
+        }
+
+        function resetGame() {
+            document.getElementById('result-screen').classList.remove('fade-in');
+            setTimeout(() => {
+                document.getElementById('result-screen').style.display = 'none';
+                currentState = STATE.READY;
+                statusEl.classList.remove('hidden');
+                statusEl.innerText = "Wave your hand to begin the sorting...";
+                progressFill.style.width = '0%';
+                waveProgress = 0;
+                document.getElementById('bg-layer').style.boxShadow = 'none';
+                cameraCanvas.style.display = 'block';
+                hatEl.style.opacity = 1;
+                fingerIndicator.style.opacity = 1;
+            }, 400);
+        }
+
+        function copyQuote() {
+            const txt = document.getElementById('res-quote').innerText + " " + document.getElementById('res-author').innerText;
+            navigator.clipboard.writeText(txt).then(() => alert("Quote copied!"));
+        }
+
+        // ==============================
+        // 6. AUDIO (Music + Voice)
+        // ==============================
+        let speechSynth = window.speechSynthesis;
+        let hatVoice;
+
+        // Initialize and select Jamie voice (macOS)
+        function initVoice() {
+            const voices = speechSynth.getVoices();
+
+            // Specifically look for Oliver voice on macOS
+            hatVoice = voices.find(v => v.name.includes('Oliver')) ||
+                voices.find(v => v.lang.includes('en-GB') && !v.name.toLowerCase().includes('female')) ||
+                voices.find(v => v.lang.includes('en-GB')) ||
+                voices.find(v => v.lang.includes('en') && !v.name.toLowerCase().includes('female')) ||
+                voices.find(v => v.lang.includes('en')) ||
+                voices[0];
+
+            console.log('Selected voice:', hatVoice?.name, hatVoice?.lang);
+        }
+
+        // Load voices when available
+        if (speechSynth.onvoiceschanged !== undefined) {
+            speechSynth.onvoiceschanged = initVoice;
+        }
+
+        function speakAsHat(text) {
+            return new Promise((resolve) => {
+                speechSynth.cancel();
+
+                // Preprocess text for more natural pauses
+                // Minimal processing to avoid robotic word-by-word separation
+                let processedText = text.trim();
+
+                const utterance = new SpeechSynthesisUtterance(processedText);
+                if (hatVoice) utterance.voice = hatVoice;
+
+                // More natural parameters for human-like speech
+                utterance.pitch = 0.3;        // Keep the low, wise tone
+                utterance.rate = 0.92;        // Slightly faster for more natural flow
+                utterance.volume = 0.9;
+
+                // Add subtle variation based on text length for natural rhythm
+                const wordCount = text.split(/\s+/).length;
+                if (wordCount < 4) {
+                    // Short phrases: slower, more deliberate
+                    utterance.rate = 0.88;
+                } else if (text.includes('!')) {
+                    // Exclamations: slightly more energetic
+                    utterance.rate = 0.95;
+                    utterance.volume = 0.95;
+                }
+
+                utterance.onend = () => resolve();
+                speechSynth.speak(utterance);
+            });
+        }
+
+        function announceHouse(houseName) {
+            speechSynth.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(houseName + "!");
+            if (hatVoice) utterance.voice = hatVoice;
+            utterance.pitch = 0.3;  // More natural and powerful
+            utterance.rate = 0.9;   // Smoother and more fluid
+            utterance.volume = 1.0;
+
+            speechSynth.speak(utterance);
+        }
+
+        function playBackgroundMusic() {
+            // Create Harry Potter themed background music using Web Audio API
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            const tempo = 0.4; // seconds per beat
+
+            // Hedwig's Theme inspired melody (simplified)
+            const melody = [
+                { note: 493.88, duration: 0.3, time: 0 },      // B4
+                { note: 659.25, duration: 0.6, time: 0.4 },    // E5
+                { note: 783.99, duration: 0.3, time: 1.0 },    // G5
+                { note: 739.99, duration: 0.3, time: 1.4 },    // F#5
+                { note: 659.25, duration: 0.8, time: 1.8 },    // E5
+                { note: 987.77, duration: 0.4, time: 2.8 },    // B5
+                { note: 880.00, duration: 1.0, time: 3.2 },    // A5
+                { note: 739.99, duration: 0.8, time: 4.4 },    // F#5
+            ];
+
+            function playMelody(startTime) {
+                melody.forEach(({ note, duration, time }) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(note, startTime + time);
+
+                    gain.gain.setValueAtTime(0, startTime + time);
+                    gain.gain.linearRampToValueAtTime(0.08, startTime + time + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + time + duration);
+
+                    osc.start(startTime + time);
+                    osc.stop(startTime + time + duration);
+                });
+            }
+
+            // Play melody in loop
+            playMelody(now + 0.5);
+            setInterval(() => {
+                if (currentState < STATE.OBSERVING) {
+                    playMelody(audioCtx.currentTime);
+                }
+            }, 5500);
+        }
+
+        function playBlip() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(350 + Math.random() * 250, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playCelebration() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                gain.gain.setValueAtTime(0, now + i * 0.1);
+                gain.gain.linearRampToValueAtTime(0.08, now + i * 0.1 + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 1.0);
+                osc.start(now + i * 0.1);
+                osc.stop(now + i * 0.1 + 1.2);
+            });
+        }
+    </script>
+</body>
+
+</html>
